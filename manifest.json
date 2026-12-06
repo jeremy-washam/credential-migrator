@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Credential Migrator",
+  "version": "1.0.0",
+  "description": "Walk through every saved login, verify the old password, and replace it with a new one saved by 1Password. Local only.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "storage", "scripting", "tabs", "alarms", "clipboardWrite", "privacy"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "ui.html" },
+  "action": { "default_title": "Credential Migrator" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle", "all_frames": false }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["ui.html", "ui.css", "ui.js", "lib/*.js"],
+      "matches": ["<all_urls>"],
+      "use_dynamic_url": true
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

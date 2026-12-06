@@ -1,0 +1,41 @@
+<!DOCTYPE html><meta charset="utf-8"><title>UI preview (fake data)</title>
+<link rel="stylesheet" href="../ui.css">
+<style>html,body{width:380px;height:760px}</style>
+<div id="app"></div><div id="toast" class="toast"></div>
+<script type="module">
+// Minimal fake chrome.* API so the real ui.js can render outside the extension.
+import { readExport } from '../lib/csv.js';
+import { buildQueue } from '../lib/sites.js';
+import * as V from '../lib/vault.js';
+const mem = { local: {}, session: {} }, listeners = [];
+const area = name => ({
+  get: async keys => { const o = {}; for (const k of [].concat(keys)) if (k in mem[name]) o[k] = mem[name][k]; return o; },
+  set: async obj => { const ch = {}; for (const k in obj) { ch[k] = { oldValue: mem[name][k], newValue: obj[k] }; mem[name][k] = obj[k]; } listeners.forEach(f => f(ch, name)); },
+  clear: async () => { mem[name] = {}; },
+});
+const noop = () => {}, ev = { addListener: noop };
+window.chrome = {
+  storage: { local: area('local'), session: area('session'), onChanged: { addListener: f => listeners.push(f) } },
+  tabs: { query: async () => [{ id: 1, windowId: 1, url: 'https://accounts.google.com/signin' }], update: async () => {}, sendMessage: async () => {} },
+  scripting: { executeScript: async () => [{ result: { filled: 2, fields: ['username', 'password'] } }] },
+  runtime: { onMessage: ev, sendMessage: async () => {} }, sidePanel: { open: async () => {} },
+  privacy: { services: { passwordSavingEnabled: { set: async () => {} } } },
+};
+const scene = location.hash.slice(1) || 'login';
+if (scene !== 'setup') {
+  const { files } = await import('./fixtures/all.js');
+  const entries = Object.entries(files).flatMap(([name, text]) => readExport(text, name).entries);
+  const { sites } = buildQueue(entries);
+  const { key, blob } = await V.create('demo passphrase', { v: 1, pos: 0, sites });
+  mem.local.vault = blob;
+  if (scene !== 'unlock') mem.session.key = await V.exportKey(key);
+}
+await import('../ui.js');
+const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+await new Promise(r => setTimeout(r, 400));
+if (scene === 'change' || scene === 'finish') { key('1'); await new Promise(r => setTimeout(r, 150)); key('y'); }
+if (scene === 'finish') for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 120)); key('s'); }
+await new Promise(r => setTimeout(r, 300));
+document.getElementById('toast').classList.remove('on');
+document.title = 'ready';
+</script>

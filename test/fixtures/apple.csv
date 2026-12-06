@@ -1,0 +1,4 @@
+﻿Title,URL,Username,Password,Notes,OTPAuth
+evernote.com (jdemo@gmail.com),https://www.evernote.com/,jdemo@gmail.com,Ev3rn0te-demo,,otpauth://totp/Evernote:jdemo?secret=JBSWY3DPEHPK3PXP&issuer=Evernote
+aa.com (W500XL9),https://aa.com/,W500XL9,Fly-demo-9,,
+icloud.com,https://www.icloud.com/,jdemo@icloud.com,Apple-demo-77,,

@@ -1,0 +1,89 @@
+# Credential Migrator
+
+A Chrome extension that takes you through every saved login, one site at a time:
+
+1. **Log in** with an old password. Use **Fill** or **Copy**, then mark ✓ worked or ✕ failed. A failed password is deleted.
+2. **Change** it. Fill the current password, then let **1Password's extension** generate the new password and save it.
+
+Only new passwords ever reach 1Password. Old passwords stay encrypted in this extension and are deleted as you go.
+
+## One-time setup
+
+1. **Make a fresh Chrome profile for the migration.** Click the profile icon → *Add* → *Continue without an account*. With no other extensions installed, nothing else can see the pages you fill.
+2. In that profile, install the **1Password** extension from the Chrome Web Store and sign in. You also need the 1Password app.
+3. **Load this extension:**
+   - Open `chrome://extensions` and turn on **Developer mode** (top right).
+   - Click **Load unpacked** and choose this `credential-migrator` folder.
+   - Chrome warns that the extension can "read and change all your data on all websites". It needs that to fill forms. It makes no network requests.
+   - Pin it with the puzzle icon → 📌.
+4. **Export your passwords:**
+   - Google, once per account: passwords.google.com → ⚙️ → *Export passwords*.
+   - Apple: Passwords app → *File* → *Export All Passwords*.
+5. Click the extension icon to open the side panel:
+   - Choose all 3 CSVs.
+   - Set a passphrase (12+ characters; it's what protects the stored data).
+   - Click **Turn off password saving**, so Chrome's own password manager doesn't save the new passwords too.
+6. **Delete the CSV files and empty the Trash.**
+
+## Using it
+
+Sites come in order: email providers first (Google, Apple, …), then alphabetical. The panel opens each site's login page for you.
+
+Every button shows its shortcut. Shortcuts work whenever the panel has focus, and on the page itself as long as you're not typing in a field.
+
+| Key | Action |
+|---|---|
+| `1`–`9` | Fill old password N into the login form |
+| `Y` / `N` | It worked / it failed (deletes it, 5 s Undo) |
+| `F` | Fill the **current password** field on the change-password page |
+| `O` | Copy the old password |
+| `U` | Copy username |
+| `T` | Copy the 2FA code (if Apple exported one) |
+| `K` | Copy the 2FA setup key, to add to the 1Password item |
+| `P` | Open the change-password page |
+| `L` | Open the login page |
+| `⏎` | Password changed → next username / next site |
+| `S` | Skip site (deletes its data, 5 s Undo) |
+| `↑` `↓` | Switch username |
+| `\` | Switch between the side panel and a floating palette over the page |
+
+**Changing a password:**
+1. After ✓, the panel opens `site/.well-known/change-password`. Many sites support this. If yours doesn't, find the page yourself.
+2. Press `F` to fill the current password.
+3. Click the new-password field and pick **1Password's suggested password**.
+4. Save on the site, then save the login when 1Password asks.
+5. If the site uses 2FA, add the setup key to the 1Password item: edit the item → *One-Time Password* → paste (`K`).
+
+**1Password will offer to save your old password** when you log in with one. Dismiss it.
+
+**Several usernames on one site:** finish the first one, sign out, then do the next.
+
+**Nothing worked:** choose *Reset by email*. Reset the password through the site's "Forgot password" link, then continue as above.
+
+**Stopping and resuming:** progress is saved after every step. The extension locks itself after 15 minutes idle and when Chrome closes. Unlock it with your passphrase.
+
+**When the queue is empty**, a checklist appears: delete the passwords stored in Google and iCloud, turn off saving in your everyday browsers, and so on. Then click **Delete all migrator data** and remove the extension.
+
+## Security notes
+
+- **Storage:** data is encrypted with AES-256-GCM, using a key derived from your passphrase (PBKDF2-SHA256, 600,000 iterations), in `chrome.storage.local`. While unlocked, the key is held in `chrome.storage.session`, which lives in memory only. Web pages and content scripts can't read it.
+- **Fill safety:** a fill only happens on the site you're working on. The domain is checked twice: in the panel, and again inside each page frame. A login page that redirects to another domain gets nothing.
+- **Never leaves your Mac:** no network access (`connect-src 'none'`), no remote code, no analytics.
+- **Clipboard:** copies are cleared after 30 s. Prefer Fill, since the clipboard can sync to your other Apple devices.
+
+## Files
+
+```
+manifest.json      permissions, side panel, content script
+background.js      opens the panel, auto-lock, tells pages when shortcuts are active
+content.js         forwards shortcut keys, shows the floating palette (holds no secrets)
+ui.html/.css/.js   the panel (also used for the palette)
+lib/csv.js         CSV parsing + Chrome/Apple format detection
+lib/sites.js       grouping by site → username → distinct old passwords, ordering
+lib/vault.js       encryption
+lib/totp.js        2FA codes
+lib/fill.js        the form-filling code injected into pages
+test/              fake fixtures, unit tests, fill tests, UI preview
+```
+
+Tests use fake data only: `node test/run.mjs`. Open `test/fill-test.html` in Chrome to run the fill tests.

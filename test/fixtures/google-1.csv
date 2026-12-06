@@ -1,0 +1,9 @@
+name,url,username,password,note
+accounts.evernote.com,https://accounts.evernote.com/login,jdemo@gmail.com,summer2019,
+accounts.evernote.com,https://accounts.evernote.com/login,JDemo@gmail.com,summer2019,dup with different case
+www.evernote.com,https://www.evernote.com/Login.action,jdemo@gmail.com,Ev3rn0te-demo,
+accounts.binance.com,https://accounts.binance.com/en/login,jdemo@gmail.com,Demo-Gx81!wq,
+,android://abc==@com.spotify.music/,jdemo@gmail.com,Spot-demo-1,
+accounts.google.com,https://accounts.google.com/signin,jdemo@gmail.com,G-demo-old,
+example.co.uk,https://login.example.co.uk/,jdemo,"has,comma ""quoted""",
+neverpw.com,https://neverpw.com,jdemo,,

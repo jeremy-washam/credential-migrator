@@ -1,0 +1,41 @@
+<!DOCTYPE html><meta charset="utf-8"><title>fill tests</title>
+<div id="stage"></div><pre id="out"></pre>
+<script type="module">
+import { fillInPage } from '../lib/fill.js';
+const D = ['']; // file:// pages have an empty hostname
+const cases = [
+  ['basic login', `<form><input name="email" type="email"><input type="password" name="pw"></form>`,
+    {mode:'login',user:'me@x.test',pass:'P1'}, s => s.querySelector('[name=email]').value==='me@x.test' && s.querySelector('[name=pw]').value==='P1'],
+  ['picks username over search box', `<input name="q" placeholder="Search"><form><input id="login" autocomplete="username"><input type="password"></form>`,
+    {mode:'login',user:'bob',pass:'P2'}, s => s.querySelector('#login').value==='bob' && s.querySelector('[name=q]').value===''],
+  ['two-step: email only', `<form><input type="email" name="identifier"><button>Next</button></form>`,
+    {mode:'login',user:'me@x.test',pass:'P3'}, (s,r) => s.querySelector('[name=identifier]').value==='me@x.test' && r.fields.join()==='username'],
+  ['two-step: password only', `<form><input type="password" name="Passwd"></form>`,
+    {mode:'login',user:'me@x.test',pass:'P4'}, s => s.querySelector('[name=Passwd]').value==='P4'],
+  ['ignores hidden fields', `<form><input name="user" style="display:none"><input name="user2"><input type="password" style="visibility:hidden"><input type="password" id="real"></form>`,
+    {mode:'login',user:'u',pass:'P5'}, s => s.querySelector('#real').value==='P5' && s.querySelector('[name=user2]').value==='u'],
+  ['current pw by autocomplete', `<form><input type="password" id="n1" autocomplete="new-password"><input type="password" id="c" autocomplete="current-password"><input type="password" id="n2" autocomplete="new-password"></form>`,
+    {mode:'current',pass:'OLD'}, s => s.querySelector('#c').value==='OLD' && s.querySelector('#n1').value===''],
+  ['current pw by label', `<form><label for="a">New password</label><input type="password" id="a"><label for="b">Old password</label><input type="password" id="b"></form>`,
+    {mode:'current',pass:'OLD'}, s => s.querySelector('#b').value==='OLD' && s.querySelector('#a').value===''],
+  ['current pw: 3 unlabeled fields → first', `<form><input type="password" id="x"><input type="password" id="y"><input type="password" id="z"></form>`,
+    {mode:'current',pass:'OLD'}, s => s.querySelector('#x').value==='OLD'],
+  ['current pw: single ambiguous field → refuse', `<form><input type="password" id="x"></form>`,
+    {mode:'current',pass:'OLD'}, (s,r) => r.filled===0 && s.querySelector('#x').value===''],
+  ['react-style input event fires', `<form><input type="text" id="u"><input type="password" id="p"></form>`,
+    {mode:'login',user:'u',pass:'P'}, s => window.__inputEvents >= 2],
+];
+const out = []; let pass = 0;
+for (const [name, html, args, check] of cases) {
+  const stage = document.getElementById('stage'); stage.innerHTML = html; window.__inputEvents = 0;
+  stage.addEventListener('input', () => window.__inputEvents++);
+  const r = fillInPage({ domains: D, ...args });
+  const ok = !!check(stage, r); pass += ok; out.push((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' ' + JSON.stringify(r)));
+}
+// domain guard
+document.getElementById('stage').innerHTML = `<form><input id="u"><input type="password" id="p"></form>`;
+const g = fillInPage({ domains: ['example.com'], mode: 'login', user: 'u', pass: 'SECRET' });
+const guardOk = g.skipped === 'other-domain' && document.getElementById('p').value === '';
+pass += guardOk; out.push((guardOk ? 'PASS ' : 'FAIL ') + 'refuses to fill on another domain');
+document.getElementById('out').textContent = out.join('\n') + `\n${pass}/${cases.length + 1} passed`;
+</script>

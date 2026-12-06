@@ -1,0 +1,48 @@
+// Content script (top frame of every page). It holds no secrets.
+//  - Forwards single-key shortcuts to the migrator UI, but only while the vault is unlocked,
+//    only on the site currently being migrated, and never while you're typing in a field.
+//  - Shows/hides the floating palette (an iframe of the extension's own UI).
+
+(() => {
+  let active = false, frame = null;
+  const KEYS = new Set(['1','2','3','4','5','6','7','8','9','y','n','o','f','t','k','u','p','l','s','enter','arrowup','arrowdown','\\']);
+
+  function editable(el) {
+    if (!el || el === document.body || el === document.documentElement) return false;
+    if (el.isContentEditable) return true;
+    return /^(input|textarea|select|button|a|iframe|summary|option)$/i.test(el.tagName) || el.getAttribute('role') === 'textbox';
+  }
+
+  document.addEventListener('keydown', e => {
+    if (!active || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    const k = e.key.toLowerCase();
+    if (!KEYS.has(k) || editable(document.activeElement)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    chrome.runtime.sendMessage({ type: 'key', key: k }).catch(() => {});
+  }, true);
+
+  function palette(show) {
+    if (show && !frame) {
+      frame = document.createElement('iframe');
+      frame.src = chrome.runtime.getURL('ui.html') + '?mode=palette';
+      frame.setAttribute('allow', 'clipboard-write');
+      Object.assign(frame.style, {
+        position: 'fixed', top: '12px', right: '12px', width: '360px', height: 'min(640px, calc(100vh - 24px))',
+        border: '0', borderRadius: '12px', zIndex: '2147483647', colorScheme: 'dark',
+        boxShadow: '0 0 0 .5px rgba(255,255,255,.12), 0 16px 50px rgba(0,0,0,.5)', background: '#252527',
+      });
+      document.documentElement.appendChild(frame);
+    } else if (!show && frame) { frame.remove(); frame = null; }
+  }
+
+  chrome.runtime.onMessage.addListener(msg => {
+    if (msg?.type === 'active') {
+      const h = location.hostname.toLowerCase();
+      active = !!msg.on && (msg.domains || []).some(d => h === d || h.endsWith('.' + d));
+    } else if (msg?.type === 'palette') palette(!!msg.show);
+    else if (msg?.type === 'lock') { active = false; palette(false); }
+  });
+
+  chrome.runtime.sendMessage({ type: 'status?', host: location.hostname })
+    .then(r => { if (r) { active = r.active; palette(r.palette); } }).catch(() => {});
+})();

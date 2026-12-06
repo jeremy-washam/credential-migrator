@@ -1,0 +1,6 @@
+// generated from the fake CSVs for the UI preview
+export const files = {
+ "google-1.csv": "name,url,username,password,note\naccounts.evernote.com,https://accounts.evernote.com/login,jdemo@gmail.com,summer2019,\naccounts.evernote.com,https://accounts.evernote.com/login,JDemo@gmail.com,summer2019,dup with different case\nwww.evernote.com,https://www.evernote.com/Login.action,jdemo@gmail.com,Ev3rn0te-demo,\naccounts.binance.com,https://accounts.binance.com/en/login,jdemo@gmail.com,Demo-Gx81!wq,\n,android://abc==@com.spotify.music/,jdemo@gmail.com,Spot-demo-1,\naccounts.google.com,https://accounts.google.com/signin,jdemo@gmail.com,G-demo-old,\nexample.co.uk,https://login.example.co.uk/,jdemo,\"has,comma \"\"quoted\"\"\",\nneverpw.com,https://neverpw.com,jdemo,,\n",
+ "google-2.csv": "name,url,username,password,note\nevernote.com,https://evernote.com,jd.work@company.test,Work-demo-55,\"multi\nline note\"\naccounts.binance.com,https://accounts.binance.com/en/login,jdemo@gmail.com,Demo-Gx81!wq,\n",
+ "apple.csv": "﻿Title,URL,Username,Password,Notes,OTPAuth\nevernote.com (jdemo@gmail.com),https://www.evernote.com/,jdemo@gmail.com,Ev3rn0te-demo,,otpauth://totp/Evernote:jdemo?secret=JBSWY3DPEHPK3PXP&issuer=Evernote\naa.com (W500XL9),https://aa.com/,W500XL9,Fly-demo-9,,\nicloud.com,https://www.icloud.com/,jdemo@icloud.com,Apple-demo-77,,\n"
+};
