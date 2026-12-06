@@ -1,0 +1,51 @@
+<!DOCTYPE html><meta charset="utf-8"><title>in-page shortcut tests</title>
+<!-- Serve the repo over http (python3 -m http.server) and open /test/keys-test.html.
+     Loads the real content.js with a fake chrome.* and checks which keypresses it takes. -->
+<div id="stage"></div><pre id="out"></pre>
+<script>
+const sent = []; let listener = null;
+window.chrome = { runtime: {
+  sendMessage: m => { if (m.type === 'key') sent.push(m.key); return Promise.resolve(undefined); },
+  onMessage: { addListener: f => { listener = f; } }, getURL: p => p } };
+</script>
+<script src="../content.js"></script>
+<script>
+listener({ type: 'active', on: true, domains: [location.hostname] });
+const stage = document.getElementById('stage');
+function press(target, key) {
+  const before = sent.length;
+  const ev = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true });
+  target.dispatchEvent(ev);
+  return { taken: sent.length > before, blocked: ev.defaultPrevented };
+}
+const cases = [];
+function run(name, html, setup, expectTaken, key = '1') {
+  stage.innerHTML = html;
+  const target = setup() || document.body;
+  const r = press(target, key);
+  cases.push([(r.taken === expectTaken && r.blocked === expectTaken) ? 'PASS' : 'FAIL', name, JSON.stringify(r)]);
+  document.activeElement?.blur?.();
+}
+run('nothing focused → shortcut works', '<p>login page</p>', () => null, true);
+run('Y with nothing focused → works', '<p>x</p>', () => null, true, 'y');
+run('typing digit in an input → not taken', '<input id="a">', () => { const a = document.getElementById('a'); a.focus(); return a; }, false);
+run('6 single-digit code boxes → not taken', '<div>' + '<input maxlength="1" class="d">'.repeat(6) + '</div>', () => { const d = document.querySelector('.d'); d.focus(); return d; }, false);
+run('code page, focus lost to body → still not taken', '<input autocomplete="one-time-code">', () => null, false);
+run('"Enter the code" field by name, nothing focused → not taken', '<input name="verificationCode">', () => null, false, 'enter');
+run('div-based code widget with tabindex → not taken', '<div id="w" tabindex="0">● ● ● ● ● ●</div>', () => { const w = document.getElementById('w'); w.focus(); return w; }, false);
+run('input inside shadow DOM → not taken', '<x-otp id="h"></x-otp>', () => {
+  const h = document.getElementById('h'); const root = h.attachShadow({ mode: 'open' });
+  root.innerHTML = '<input id="s">'; const s = root.getElementById('s'); s.focus(); return s; }, false);
+run('contenteditable → not taken', '<div id="c" contenteditable>x</div>', () => { const c = document.getElementById('c'); c.focus(); return c; }, false);
+run('focused button + Enter → not taken', '<button id="b">Verify</button>', () => { const b = document.getElementById('b'); b.focus(); return b; }, false, 'enter');
+run('held-down key repeat → not taken', '<p>x</p>', () => null, false, '1-repeat');
+// key repeat case needs repeat:true; redo it properly
+stage.innerHTML = '<p>x</p>'; const before = sent.length;
+const rep = new KeyboardEvent('keydown', { key: '1', repeat: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(rep);
+cases[cases.length - 1] = [(sent.length === before && !rep.defaultPrevented) ? 'PASS' : 'FAIL', 'held-down key repeat → not taken', ''];
+listener({ type: 'lock' });
+run('locked → not taken', '<p>x</p>', () => null, false);
+const pass = cases.filter(c => c[0] === 'PASS').length;
+document.getElementById('out').textContent = cases.map(c => c.join(' ')).join('\n') + `\n${pass}/${cases.length} passed`;
+document.title = 'done';
+</script>

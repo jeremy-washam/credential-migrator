@@ -29,7 +29,7 @@ Only new passwords ever reach 1Password. Old passwords stay encrypted in this ex
 
 Sites come in order: email providers first (Google, Apple, …), then alphabetical. The panel opens each site's login page for you.
 
-Every button shows its shortcut. Shortcuts work whenever the panel has focus, and on the page itself as long as you're not typing in a field.
+Every button shows its shortcut. Shortcuts always work in the panel. On the page itself they only work when nothing on the page has focus, and never on a page asking for a verification code, so typing is never intercepted. Click the panel (or an empty part of the page) to use them.
 
 | Key | Action |
 |---|---|
@@ -89,4 +89,4 @@ lib/fill.js        the form-filling code injected into pages
 test/              fake fixtures, unit tests, fill tests, UI preview
 ```
 
-Tests use fake data only: `node test/run.mjs`. Open `test/fill-test.html` in Chrome to run the fill tests.
+Tests use fake data only: `node test/run.mjs`. Serve the folder (`python3 -m http.server`) and open `test/fill-test.html` and `test/keys-test.html` for the fill and keyboard tests.
