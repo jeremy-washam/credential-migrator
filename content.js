@@ -5,7 +5,7 @@
 
 (() => {
   let active = false, frame = null;
-  const KEYS = new Set(['1','2','3','4','5','6','7','8','9','y','n','o','f','t','k','u','p','l','s','w','x','enter','arrowup','arrowdown','\\']);
+  const KEYS = new Set(['1','2','3','4','5','6','7','8','9','y','n','o','f','t','k','u','p','l','s','v','w','x','enter','arrowup','arrowdown','\\']);
 
   function editable(el) {
     if (!el || el === document.body || el === document.documentElement) return false;

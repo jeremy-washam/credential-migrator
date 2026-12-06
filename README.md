@@ -37,6 +37,7 @@ Every button shows its shortcut. Shortcuts work whenever the panel has focus, an
 | `Y` / `N` | It worked / it failed (deletes it, 5 s Undo) |
 | `F` | Fill the **current password** field on the change-password page |
 | `O` | Copy the old password |
+| `V` | Show / hide the passwords for this username (hides itself after 15 s) |
 | `U` | Copy username |
 | `T` | Copy the 2FA code (if Apple exported one) |
 | `K` | Copy the 2FA setup key, to add to the 1Password item |

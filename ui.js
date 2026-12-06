@@ -10,6 +10,11 @@ document.body.classList.add(MODE);
 let key = null, salt = null, data = null, lastCt = null;
 let screen = 'loading', focus = 0;
 const tried = {};               // username id → id of the old password last filled
+let revealed = null, revealTimer;  // username id whose passwords are shown (auto-hides after 15 s)
+const EYE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>', EYE_OFF = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M3 3l18 18"/></svg>';
+const pwText = (u, o) => (revealed === u.id ? esc(o.p) : MASK);
+const pwCls = u => (revealed === u.id ? 'pw shown' : 'pw');
+const eyeBtn = u => `<button class="ico" data-act="reveal" title="${revealed === u.id ? 'Hide' : 'Show'} passwords (V)">${revealed === u.id ? EYE_OFF : EYE}</button>`;
 let importState = { files: [], entries: [] };
 
 const $ = s => document.querySelector(s);
@@ -152,7 +157,13 @@ function pickOld(u, j) {
 }
 
 const act = {
-  focus(i) { focus = +i; render(); },
+  focus(i) { focus = +i; revealed = null; render(); },
+  reveal() {
+    const u = U(); clearTimeout(revealTimer);
+    revealed = revealed === u.id ? null : u.id;
+    if (revealed) revealTimer = setTimeout(() => { revealed = null; if (screen === 'main') render(); }, 15000);
+    render();
+  },
   async copyUser(i = focus) { const u = site().users[+i]; await copy(u.u, 'username', false); },
   async copyOld(j) { const o = U().olds[+j]; if (o) await copy(o.p, `old password ${+j + 1}`); },
   async fillOld(j) {
@@ -252,6 +263,7 @@ function finishSite(status) {
 }
 
 async function advance() {
+  revealed = null;
   const n = data.sites.findIndex((s, i) => i > data.pos && s.status === 'todo');
   data.pos = n >= 0 ? n : data.sites.findIndex(s => s.status === 'todo');
   focus = 0;
@@ -274,6 +286,7 @@ function handleKey(k, fromPage = false) {
   if (k === 'w') return act.later();
   if (k === 'x' && (u.phase === 'login' || u.phase === 'change')) return act.removeUser();
   if (k === 'u') return act.copyUser();
+  if (k === 'v') return act.reveal();
   if (k === 'l') return act.loginPage();
   if (k === 't') return act.copyOtpCode();
   if (u.phase === 'login') {
@@ -301,6 +314,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
 /* ---------------- lock / unlock ---------------- */
 async function lockNow() {
+  revealed = null;
   await chrome.storage.session.clear();
   const tab = await activeTab();
   if (tab) chrome.tabs.sendMessage(tab.id, { type: 'lock' }).catch(() => {});
@@ -360,9 +374,9 @@ function groupHTML(u, i) {
       h += `<div class="note">None of the old passwords worked.</div>
         <div class="acts"><button class="b pri" data-act="reset">Reset by email</button><button class="b" data-act="removeUser">Skip username ${kh('X')}</button></div>`;
     } else {
-      h += `<div class="cap"><span>Old passwords</span></div><div class="list">` + u.olds.map((o, j) => `
+      h += `<div class="cap"><span>Old passwords</span><button class="b ghost" data-act="reveal" style="height:20px;padding:0 6px">${revealed === u.id ? 'Hide' : 'Show'} ${kh('V')}</button></div><div class="list">` + u.olds.map((o, j) => `
         <div class="item ${tried[u.id] === o.id ? 'tried' : ''}"><span class="ix">${j + 1}</span>
-          <span class="pw" data-reveal="${j}" title="Hold to reveal · from ${esc(o.src.join(' + '))}">${MASK}</span>
+          <span class="${pwCls(u)}" data-reveal="${j}" title="Hold to reveal · from ${esc(o.src.join(' + '))}">${pwText(u, o)}</span>
           <button class="b ghost" data-act="copyOld" data-j="${j}">Copy</button>
           <button class="b" data-act="fillOld" data-j="${j}">Fill ${j < 9 ? kh(j + 1) : ''}</button>
           <button class="ico y" data-act="worked" data-j="${j}" title="Logged in (Y)">✓</button>
@@ -373,7 +387,7 @@ function groupHTML(u, i) {
     const w = u.olds.find(o => o.id === u.worked);
     h += otpBlock(u, true);
     if (w) h += `<div class="cap"><span>Old password</span></div><div class="list"><div class="item"><span class="ix">✓</span>
-      <span class="pw" data-reveal-worked="1" title="Hold to reveal">${MASK}</span>
+      <span class="${pwCls(u)}" data-reveal-worked="1" title="Hold to reveal">${pwText(u, w)}</span>${eyeBtn(u)}
       <button class="b ghost" data-act="copyWorked">Copy ${kh('O')}</button><button class="b" data-act="fillCurrent">Fill ${kh('F')}</button></div></div>`;
     h += `<ol class="steps">
       ${w ? '<li><span><b>Fill</b> the current-password field (F)</span></li>' : '<li><span>Finish the reset from the email the site sent you</span></li>'}
@@ -474,11 +488,11 @@ document.addEventListener('click', async e => {
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest('[data-reveal],[data-reveal-worked]'); if (!el) return;
   const u = U(); const o = el.dataset.revealWorked ? u.olds.find(x => x.id === u.worked) : u.olds[+el.dataset.reveal];
-  if (o) { el.textContent = o.p; el.classList.add('shown'); }
+  if (o && !el.classList.contains('shown')) { el.textContent = o.p; el.classList.add('shown', 'held'); }
 });
-const hide = () => document.querySelectorAll('.pw.shown').forEach(el => { el.textContent = MASK; el.classList.remove('shown'); });
+const hide = () => document.querySelectorAll('.pw.held').forEach(el => { el.textContent = MASK; el.classList.remove('shown', 'held'); });
 document.addEventListener('pointerup', hide); document.addEventListener('pointercancel', hide);
-document.addEventListener('pointerout', e => { if (e.target.closest?.('.pw.shown')) hide(); });
+document.addEventListener('pointerout', e => { if (e.target.closest?.('.pw.held')) hide(); });
 
 document.addEventListener('change', async e => {
   if (e.target.id !== 'files') return;
