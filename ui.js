@@ -182,7 +182,7 @@ const act = {
   async removeUser() {
     const i = data.pos, snap = structuredClone(site()), u = U();
     u.phase = 'removed'; u.olds = []; u.otp = '';
-    await afterUserFinished(i, snap);
+    await afterUserFinished(i, snap, `Skipped ${u.u || 'username'}`);
   },
   async copyWorked() { const u = U(); const o = u.olds.find(x => x.id === u.worked); if (o) await copy(o.p, 'old password'); },
   async fillCurrent() {
@@ -224,11 +224,11 @@ const act = {
 };
 
 // i/snap: the site's index and its state before the last change (for Undo).
-async function afterUserFinished(i, snap) {
+async function afterUserFinished(i, snap, msg = 'Done') {
   const prevFocus = focus;
   const undo = async () => { data.sites[i] = snap; data.pos = i; focus = prevFocus; screen = 'main'; await save(); await announce(); render(); };
   const next = site().users.findIndex(x => x.phase === 'login' || x.phase === 'change');
-  if (next >= 0) { focus = next; await save(); render(); toast('Done. Next username', undo); return; }
+  if (next >= 0) { focus = next; await save(); render(); toast(`${msg}. Next username`, undo); return; }
   finishSite('done');
   await advance();
   toast(`${snap.key} finished`, undo);
@@ -259,6 +259,7 @@ function handleKey(k, fromPage = false) {
     const n = site().users.length; focus = (focus + (k === 'arrowdown' ? 1 : n - 1)) % n; return render();
   }
   if (k === 's') return act.skip();
+  if (k === 'x' && (u.phase === 'login' || u.phase === 'change')) return act.removeUser();
   if (k === 'u') return act.copyUser();
   if (k === 'l') return act.loginPage();
   if (k === 't') return act.copyOtpCode();
@@ -276,7 +277,7 @@ function handleKey(k, fromPage = false) {
   }
 }
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest?.('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (screen === 'main' && (k === 'arrowdown' || k === 'arrowup' || k === 'enter')) e.preventDefault();
   handleKey(k);
@@ -331,19 +332,20 @@ function otpBlock(u, showKey) {
 
 function groupHTML(u, i) {
   const isFocus = i === focus;
-  const st = { login: ['', 'Log in'], change: ['change', 'Change'], done: ['done', 'Done'], removed: ['removed', 'Removed'] }[u.phase];
+  const st = { login: ['', 'Log in'], change: ['change', 'Change'], done: ['done', 'Done'], removed: ['removed', 'Skipped'] }[u.phase];
   const active = u.phase === 'login' || u.phase === 'change';
   let h = `<div class="grp ${isFocus && active ? 'focus' : ''}"><div class="gh" data-act="focus" data-i="${i}">
     <span class="who">${esc(u.u) || '<span style="color:var(--text2)">(no username)</span>'}</span>
     <span class="state ${st[0]}"><i></i>${st[1]}</span>
-    ${active && u.u ? `<button class="b ghost" data-act="copyUser" data-i="${i}">Copy${isFocus ? ' ' + kh('U') : ''}</button>` : ''}</div>`;
+    ${active && u.u ? `<button class="b ghost" data-act="copyUser" data-i="${i}">Copy${isFocus ? ' ' + kh('U') : ''}</button>` : ''}
+    ${active && isFocus ? `<button class="b ghost" data-act="removeUser" title="Skip this username; its saved passwords are deleted">Skip ${kh('X')}</button>` : ''}</div>`;
   if (!isFocus || !active) return h + '</div>';
   h += '<div class="sec">';
   if (u.phase === 'login') {
     h += otpBlock(u, false);
     if (!u.olds.length) {
       h += `<div class="note">None of the old passwords worked.</div>
-        <div class="acts"><button class="b pri" data-act="reset">Reset by email</button><button class="b" data-act="removeUser">Remove username</button></div>`;
+        <div class="acts"><button class="b pri" data-act="reset">Reset by email</button><button class="b" data-act="removeUser">Skip username ${kh('X')}</button></div>`;
     } else {
       h += `<div class="cap"><span>Old passwords</span></div><div class="list">` + u.olds.map((o, j) => `
         <div class="item ${tried[u.id] === o.id ? 'tried' : ''}"><span class="ix">${j + 1}</span>
