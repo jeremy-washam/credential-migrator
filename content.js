@@ -5,7 +5,7 @@
 
 (() => {
   let active = false, frame = null;
-  const KEYS = new Set(['1','2','3','4','5','6','7','8','9','y','n','o','f','t','k','u','p','l','s','x','enter','arrowup','arrowdown','\\']);
+  const KEYS = new Set(['1','2','3','4','5','6','7','8','9','y','n','o','f','t','k','u','p','l','s','w','x','enter','arrowup','arrowdown','\\']);
 
   function editable(el) {
     if (!el || el === document.body || el === document.documentElement) return false;
@@ -15,7 +15,7 @@
 
   document.addEventListener('keydown', e => {
     if (!active || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-    const k = e.key.toLowerCase();
+    const k = (e.key || '').toLowerCase();
     if (!KEYS.has(k) || editable(document.activeElement)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     chrome.runtime.sendMessage({ type: 'key', key: k }).catch(() => {});

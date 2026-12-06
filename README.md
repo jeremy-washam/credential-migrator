@@ -45,6 +45,7 @@ Every button shows its shortcut. Shortcuts work whenever the panel has focus, an
 | `⏎` | Password changed → next username / next site |
 | `X` | Skip this username (deletes its saved passwords, 5 s Undo) |
 | `S` | Skip the whole site (deletes its data, 5 s Undo) |
+| `W` | Later: move the site to the end of the queue, keeping its passwords |
 | `↑` `↓` | Switch username |
 | `\` | Switch between the side panel and a floating palette over the page |
 

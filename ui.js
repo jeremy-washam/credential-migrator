@@ -206,6 +206,18 @@ const act = {
     await advance();
     toast(`Skipped ${before.key}`, async () => { data.sites[i] = before; data.pos = i; focus = 0; screen = 'main'; await save(); await announce(); render(); });
   },
+  async later() {
+    const from = data.pos, s = data.sites[from];
+    if (!data.sites.some((x, i) => i !== from && x.status === 'todo')) return toast('This is the last site left');
+    data.sites.splice(from, 1); data.sites.push(s);     // passwords and progress kept
+    data.pos = from - 1;                                // advance() looks after this index
+    await advance();
+    toast(`${s.key} moved to the end`, async () => {
+      data.sites.splice(data.sites.indexOf(s), 1); data.sites.splice(from, 0, s);
+      data.pos = from; focus = Math.max(0, s.users.findIndex(u => u.phase === 'login' || u.phase === 'change'));
+      screen = 'main'; await save(); await announce(); render(); await navigate(s.loginUrl, true);
+    });
+  },
   async next() { await advance(); },
   async lock() { await lockNow(); },
   async togglePalette(fromKey) {
@@ -259,6 +271,7 @@ function handleKey(k, fromPage = false) {
     const n = site().users.length; focus = (focus + (k === 'arrowdown' ? 1 : n - 1)) % n; return render();
   }
   if (k === 's') return act.skip();
+  if (k === 'w') return act.later();
   if (k === 'x' && (u.phase === 'login' || u.phase === 'change')) return act.removeUser();
   if (k === 'u') return act.copyUser();
   if (k === 'l') return act.loginPage();
@@ -278,7 +291,7 @@ function handleKey(k, fromPage = false) {
 }
 document.addEventListener('keydown', e => {
   if (e.target.closest?.('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = e.key.toLowerCase();
+  const k = (e.key || '').toLowerCase();
   if (screen === 'main' && (k === 'arrowdown' || k === 'arrowup' || k === 'enter')) e.preventDefault();
   handleKey(k);
 });
@@ -383,7 +396,8 @@ function mainHTML() {
       <button class="ico" data-act="togglePalette" title="${MODE === 'panel' ? 'Float over the page' : 'Dock as side panel'} ( \\ )">${MODE === 'panel' ? '⧉' : '▤'}</button>
       <button class="ico" data-act="lock" title="Lock">🔒</button></div>
     <div class="pb">${s.users.map(groupHTML).join('')}</div>
-    <div class="pf"><button class="b ghost" data-act="skip">Skip site ${kh('S')}</button><span class="sp"></span>
+    <div class="pf"><button class="b ghost" data-act="skip" title="Delete this site's data and move on">Skip site ${kh('S')}</button>
+      <button class="b ghost" data-act="later" title="Keep it and come back after everything else">Later ${kh('W')}</button><span class="sp"></span>
       <button class="b ghost" data-act="loginPage">Login page ${kh('L')}</button></div>`;
 }
 
