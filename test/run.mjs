@@ -1,7 +1,7 @@
 // node test/run.mjs — unit tests with fake data only.
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { readExport, parseCSV } from '../lib/csv.js';
+import { readExport, parseCSV, keptCSV } from '../lib/csv.js';
 import { buildQueue, siteKey, registrable, hostMatches, changePasswordUrl, strength, annotateReuse } from '../lib/sites.js';
 import * as V from '../lib/vault.js';
 import { parseOtpauth, totp } from '../lib/totp.js';
@@ -73,6 +73,14 @@ await t('reuse: counts other sites, not the same site', () => {
   assert.equal(s[0].users[0].olds[1].reusedOn, 0);
   assert.equal(s[3].users[0].olds[0].reusedOn, 1);
   assert.equal(S('binance.com').users[0].olds[0].reusedOn, 0);   // set at import
+});
+await t('kept export: reads back as an Apple-format CSV, tricky characters intact', () => {
+  const kept = [{ site: 'alaskaair.com', url: 'https://www.alaskaair.com/login', user: 'jdemo@gmail.com', pass: 'a,b "c"\nd ', otp: 'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP' },
+    { site: 'example.com', url: '', user: 'jdemo', pass: 'q7#Vd2!mZp9@Lx4w', otp: '' }];
+  const back = readExport(keptCSV(kept), 'k');
+  assert.equal(back.kind, 'Apple Passwords');
+  assert.deepEqual(back.entries.map(e => [e.title, e.url, e.user, e.pass, e.otp]),
+    [['alaskaair.com', 'https://www.alaskaair.com/login', 'jdemo@gmail.com', 'a,b "c"\nd ', kept[0].otp], ['example.com', 'https://example.com', 'jdemo', 'q7#Vd2!mZp9@Lx4w', '']]);
 });
 await t('vault: round trip, wrong passphrase rejected', async () => {
   const { key, blob } = await V.create('correct horse battery', { sites });

@@ -1,4 +1,4 @@
-import { readExport } from './lib/csv.js';
+import { readExport, keptCSV } from './lib/csv.js';
 import { buildQueue, changePasswordUrl, hostOf, hostMatches, strength, annotateReuse } from './lib/sites.js';
 import * as V from './lib/vault.js';
 import { parseOtpauth, totp, secondsLeft } from './lib/totp.js';
@@ -212,9 +212,12 @@ const act = {
   async changed() {
     const u = U(); if (u.phase !== 'change') return;
     const i = data.pos, snap = structuredClone(site());
-    u.kept = u.plan === 'keep' && !!u.worked;
+    const w = u.plan === 'keep' && u.olds.find(o => o.id === u.worked);
+    u.kept = !!w;
+    const keptBefore = [...(data.kept || [])];
+    if (w) data.kept = [...keptBefore, { site: snap.key, url: snap.loginUrl, user: u.u, pass: w.p, otp: u.otp || '' }];  // exported for 1Password at the end
     u.phase = 'done'; u.olds = []; u.otp = ''; u.worked = null;
-    await afterUserFinished(i, snap, u.kept ? 'Kept' : 'Done');
+    await afterUserFinished(i, snap, u.kept ? 'Kept' : 'Done', () => { data.kept = keptBefore; });
   },
   async changePage() { await navigate(changePasswordUrl(site())); },
   async loginPage() { await navigate(site().loginUrl); },
@@ -267,9 +270,9 @@ async function openChangePage() {
   if (url) { await navigate(url); toast('Opening the change-password page…'); }
 }
 
-async function afterUserFinished(i, snap, msg = 'Done') {
+async function afterUserFinished(i, snap, msg = 'Done', revert = null) {
   const prevFocus = focus;
-  const undo = async () => { data.sites[i] = snap; data.pos = i; focus = prevFocus; screen = 'main'; await save(); await announce(); render(); };
+  const undo = async () => { revert?.(); data.sites[i] = snap; data.pos = i; focus = prevFocus; screen = 'main'; await save(); await announce(); render(); };
   const next = site().users.findIndex(x => x.phase === 'login' || x.phase === 'change');
   if (next >= 0) { focus = next; await save(); render(); toast(`${msg}. Next username`, undo); return; }
   finishSite('done');
@@ -418,11 +421,8 @@ function groupHTML(u, i) {
       <div class="seg"><button class="${keep ? 'on' : ''}" data-act="${keep ? '' : 'togglePlan'}">Keep it</button><button class="${keep ? '' : 'on'}" data-act="${keep ? 'togglePlan' : ''}">Change it</button><span class="kh">E</span></div>`;
     }
     if (keep) {
-      h += `<ol class="steps">
-      <li><span><b>Save the login in 1Password</b>: accept the “Save login” prompt it showed when you signed in, or click the 1Password icon → <b>Save login</b>. Copy U and O if you need to paste.</span></li>
-      ${u.otp ? '<li><span>In 1Password, edit the item → <b>One-Time Password</b> → paste the setup key (K)</span></li>' : ''}
-      </ol>
-      <div class="acts"><button class="b pri full" data-act="changed">Saved in 1Password ${kh('⏎')}</button></div>`;
+      h += `<ol class="steps"><li><span><b>Nothing to do now.</b> Kept logins${u.otp ? ', with their 2FA keys,' : ''} go into 1Password in one import when the queue is done.</span></li></ol>
+      <div class="acts"><button class="b pri full" data-act="changed">Keep it ${kh('⏎')}</button></div>`;
     } else {
       h += `<ol class="steps">
       ${w ? '<li><span><b>Fill</b> the current-password field (F)</span></li>' : '<li><span>Finish the reset from the email the site sent you</span></li>'}
@@ -489,7 +489,14 @@ function finishHTML() {
   const checks = ['Delete the saved passwords in both Google accounts (passwords.google.com)', 'Delete the saved passwords in iCloud Keychain (Passwords app)',
     'Turn off password saving in Chrome and Safari', 'Install the 1Password extension in your everyday browser profile',
     'Delete the export CSVs and empty the Trash', 'Store the 1Password Emergency Kit somewhere safe'];
-  return `<div class="page"><h1>All sites handled 🎉</h1><p>${done} changed · ${skipped} skipped</p>
+  const kept = data.kept?.length || 0;
+  const keptCard = !kept ? '' : `<div class="card"><h3>Import ${kept} kept login${kept === 1 ? '' : 's'} into 1Password</h3>
+    <ol class="steps"><li><span><b>Download</b> the file below</span></li>
+    <li><span>In the 1Password app: <b>File → Import → CSV</b>, pick the file, vault <b>Private</b></span></li>
+    <li><span>Check a few logins in 1Password, then <b>delete the file and empty the Trash</b></span></li></ol>
+    <button class="b wide pri" data-act-setup="exportKept">Download 1password-import.csv</button></div>`;
+  return `<div class="page"><h1>All sites handled 🎉</h1><p>${done} site${done === 1 ? '' : 's'} done · ${kept} login${kept === 1 ? '' : 's'} kept · ${skipped} skipped</p>
+    ${keptCard}
     <div class="card"><h3>Finish up</h3>${checks.map(c => `<label class="check"><input type="checkbox"><span>${esc(c)}</span></label>`).join('')}</div>
     <div class="card"><h3>Delete migrator data</h3><p style="margin:0 0 8px">Removes the encrypted data from this profile. Then remove the extension.</p>
       <button class="b wide danger" data-act-setup="wipe">Delete all migrator data</button></div></div>`;
@@ -512,8 +519,15 @@ document.addEventListener('click', async e => {
     try { await chrome.privacy.services.passwordSavingEnabled.set({ value: false }); s.textContent = 'Password saving is off ✓'; s.disabled = true; }
     catch (err) { toast('Could not change it: ' + err.message); }
   }
+  if (s.dataset.actSetup === 'exportKept') {
+    const url = URL.createObjectURL(new Blob([keptCSV(data.kept || [])], { type: 'text/csv' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: '1password-import.csv' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast('Downloaded. Import it, then delete the file');
+  }
   if (s.dataset.actSetup === 'wipe') {
-    if (!confirm('Delete all migrator data from this Chrome profile? This cannot be undone.')) return;
+    const n = data?.kept?.length || 0;
+    if (!confirm((n ? `This also deletes ${n} kept login${n === 1 ? '' : 's'}. Make sure they are in 1Password first.\n\n` : '') + 'Delete all migrator data from this Chrome profile? This cannot be undone.')) return;
     await chrome.storage.session.clear(); await chrome.storage.local.clear();
     key = null; data = null; importState = { files: [], entries: [] }; screen = 'setup'; render();
     toast('All migrator data deleted');

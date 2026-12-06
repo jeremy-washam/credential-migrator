@@ -3,7 +3,7 @@
 A Chrome extension that takes you through every saved login, one site at a time:
 
 1. **Log in** with an old password. Use **Fill** or **Copy**, then mark ✓ worked or ✕ failed. A failed password is deleted.
-2. **Keep or change** it. A strong password that isn't used on any other site can be kept: save it in 1Password as-is. Otherwise change it: fill the current password, then let **1Password's extension** generate the new one and save it.
+2. **Keep or change** it. A strong password that isn't used on any other site can be kept as-is; kept logins go into 1Password in one import at the end. Otherwise change it: fill the current password, then let **1Password's extension** generate the new one and save it.
 
 1Password only gets the passwords you end up using: new ones, plus old ones you chose to keep. Every other old password stays encrypted in this extension and is deleted as you go.
 
@@ -53,7 +53,7 @@ Every button shows its shortcut. Shortcuts always work in the panel. On the page
 
 **Keep or change:** after ✓ the panel rates the password. *Strong and not reused* (14+ characters, 3+ kinds of character, no words or years, not used on another site) defaults to **Keep**. Anything weak, human-made or reused defaults to **Change**. `E` overrides it either way.
 
-**Keeping a password:** save the login in 1Password (accept its "Save login" prompt from when you signed in, or click the 1Password icon → *Save login*), then press `⏎`.
+**Keeping a password:** press `⏎`. The login (and its 2FA key, if any) stays encrypted in the extension. When the queue is done, the finish screen has **Download 1password-import.csv**: import it in the 1Password app (*File → Import → CSV*, vault Private), check it arrived, then delete the file and empty the Trash.
 
 **Changing a password:**
 1. After ✓, the panel opens `site/.well-known/change-password`. Many sites support this. If yours doesn't, find the page yourself.
@@ -62,7 +62,7 @@ Every button shows its shortcut. Shortcuts always work in the panel. On the page
 4. Save on the site, then save the login when 1Password asks.
 5. If the site uses 2FA, add the setup key to the 1Password item: edit the item → *One-Time Password* → paste (`K`).
 
-**1Password will offer to save your old password** when you log in with one. Accept it if you're keeping that password; otherwise dismiss it.
+**1Password will offer to save your old password** when you log in with one. Dismiss it; kept passwords are imported at the end.
 
 **Several usernames on one site:** finish the first one, sign out, then do the next.
 

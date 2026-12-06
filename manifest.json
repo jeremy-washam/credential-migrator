@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Credential Migrator",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Walk through every saved login, verify the old password, and replace it with a new one saved by 1Password. Local only.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "storage", "scripting", "tabs", "alarms", "clipboardWrite", "privacy"],
