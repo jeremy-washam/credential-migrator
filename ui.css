@@ -65,6 +65,14 @@ input{font:inherit;color:inherit}
 .steps li{counter-increment:s;display:flex;gap:8px;align-items:flex-start;padding:5px 0;color:var(--text2);font-size:12px;line-height:1.4}
 .steps li::before{content:counter(s);width:18px;height:18px;flex:none;border-radius:50%;background:var(--fill2);color:var(--text);display:grid;place-items:center;font-size:10.5px;font-weight:600}
 .steps li b{color:var(--text);font-weight:500}
+.verdict{font-size:12px;padding:7px 10px;border-radius:7px;margin:8px 0 8px;line-height:1.35}
+.verdict.good{background:rgba(50,215,75,.12);color:var(--green)}
+.verdict.warn{background:rgba(255,179,64,.12);color:var(--amber)}
+.verdict.bad{background:rgba(255,105,97,.12);color:var(--red)}
+.seg{display:flex;align-items:center;gap:2px;background:var(--fill);border-radius:8px;padding:2px;margin-bottom:4px}
+.seg button{flex:1;height:26px;border-radius:6px;color:var(--text2);font-size:12.5px;font-weight:500}
+.seg button.on{background:var(--fill2);color:var(--text)}
+.seg .kh{padding:0 8px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .acts .full{grid-column:1/-1}
 

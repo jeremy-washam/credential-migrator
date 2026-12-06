@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { readExport, parseCSV } from '../lib/csv.js';
-import { buildQueue, siteKey, registrable, hostMatches, changePasswordUrl } from '../lib/sites.js';
+import { buildQueue, siteKey, registrable, hostMatches, changePasswordUrl, strength, annotateReuse } from '../lib/sites.js';
 import * as V from '../lib/vault.js';
 import { parseOtpauth, totp } from '../lib/totp.js';
 
@@ -55,6 +55,24 @@ await t('queue: login and change-password URLs', () => {
   assert.match(S('evernote.com').loginUrl, /login/i);
   assert.equal(changePasswordUrl(S('binance.com')), 'https://accounts.binance.com/.well-known/change-password');
   assert.equal(S('aa.com').loginUrl, 'https://aa.com/');
+});
+await t('strength: random vs human-made vs weak', () => {
+  assert.equal(strength('q7#Vd2!mZp9@Lx4w'), 'strong');
+  assert.equal(strength('xK9$mPq2vL8&nR'), 'strong');
+  assert.equal(strength('Summer2019!Beach'), 'fair');      // words + year
+  assert.equal(strength('Evernote-account-22'), 'fair');
+  assert.equal(strength('Ev3rn0te-D3mo-pw'), 'fair');       // l33t is still a word
+  assert.equal(strength('summer2019'), 'weak');
+  assert.equal(strength('Tr0ub4dor&3'), 'weak');           // too short
+});
+await t('reuse: counts other sites, not the same site', () => {
+  const mk = (key, ...pws) => ({ key, users: [{ olds: pws.map(p => ({ p })) }] });
+  const s = [mk('a.com', 'same', 'only-a'), mk('b.com', 'same'), mk('c.com', 'same', 'same2'), mk('d.com', 'same2')];
+  annotateReuse(s);
+  assert.equal(s[0].users[0].olds[0].reusedOn, 2);
+  assert.equal(s[0].users[0].olds[1].reusedOn, 0);
+  assert.equal(s[3].users[0].olds[0].reusedOn, 1);
+  assert.equal(S('binance.com').users[0].olds[0].reusedOn, 0);   // set at import
 });
 await t('vault: round trip, wrong passphrase rejected', async () => {
   const { key, blob } = await V.create('correct horse battery', { sites });

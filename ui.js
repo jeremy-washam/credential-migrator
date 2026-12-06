@@ -1,5 +1,5 @@
 import { readExport } from './lib/csv.js';
-import { buildQueue, changePasswordUrl, hostOf, hostMatches } from './lib/sites.js';
+import { buildQueue, changePasswordUrl, hostOf, hostMatches, strength, annotateReuse } from './lib/sites.js';
 import * as V from './lib/vault.js';
 import { parseOtpauth, totp, secondsLeft } from './lib/totp.js';
 import { fillInPage, copyInPage } from './lib/fill.js';
@@ -177,9 +177,15 @@ const act = {
     const u = U(); if (u.phase !== 'login') return;
     const o = pickOld(u, j == null ? null : +j); if (!o) return;
     u.worked = o.id; u.phase = 'change';
+    u.plan = safeToKeep(o) ? 'keep' : 'change';
     await save(); render();
-    const url = changePasswordUrl(site());
-    if (url) { await navigate(url); toast('Opening the change-password page…'); }
+    if (u.plan === 'change') await openChangePage();
+  },
+  async togglePlan() {
+    const u = U(); if (u.phase !== 'change' || !u.worked) return;
+    u.plan = u.plan === 'keep' ? 'change' : 'keep';
+    await save(); render();
+    if (u.plan === 'change') await openChangePage();
   },
   async failed(j) {
     const u = U(); if (u.phase !== 'login') return;
@@ -206,8 +212,9 @@ const act = {
   async changed() {
     const u = U(); if (u.phase !== 'change') return;
     const i = data.pos, snap = structuredClone(site());
+    u.kept = u.plan === 'keep' && !!u.worked;
     u.phase = 'done'; u.olds = []; u.otp = ''; u.worked = null;
-    await afterUserFinished(i, snap);
+    await afterUserFinished(i, snap, u.kept ? 'Kept' : 'Done');
   },
   async changePage() { await navigate(changePasswordUrl(site())); },
   async loginPage() { await navigate(site().loginUrl); },
@@ -247,6 +254,19 @@ const act = {
 };
 
 // i/snap: the site's index and its state before the last change (for Undo).
+function safeToKeep(o) { return strength(o.p) === 'strong' && !o.reusedOn; }
+function verdict(o) {
+  const s = strength(o.p), r = o.reusedOn || 0;
+  if (r) return ['bad', `Reused on ${r} other site${r === 1 ? '' : 's'}. Change it`];
+  if (s === 'weak') return ['bad', 'Weak. Change it'];
+  if (s === 'fair') return ['warn', 'Not reused, but looks human-made. Change it unless you\'re sure'];
+  return ['good', 'Strong and not reused. Safe to keep'];
+}
+async function openChangePage() {
+  const url = changePasswordUrl(site());
+  if (url) { await navigate(url); toast('Opening the change-password page…'); }
+}
+
 async function afterUserFinished(i, snap, msg = 'Done') {
   const prevFocus = focus;
   const undo = async () => { data.sites[i] = snap; data.pos = i; focus = prevFocus; screen = 'main'; await save(); await announce(); render(); };
@@ -300,6 +320,7 @@ function handleKey(k, fromPage = false) {
     if (k === 'k') return act.copyOtpKey();
     if (k === 'p') return act.changePage();
     if (k === 'enter') return act.changed();
+    if (k === 'e') return act.togglePlan();
   }
 }
 document.addEventListener('keydown', e => {
@@ -325,6 +346,7 @@ function lockedElsewhere() {
 }
 async function unlocked(k, blobSalt, d) {
   key = k; salt = blobSalt; data = d;
+  if (data.sites.some(s => (s.users || []).some(u => (u.olds || []).some(o => o.reusedOn === undefined)))) annotateReuse(data.sites);
   await chrome.storage.session.set({ key: await V.exportKey(k), last: Date.now() });
   lastTouch = Date.now();
   screen = data.sites.some(s => s.status === 'todo') ? 'main' : 'finish';
@@ -359,7 +381,7 @@ function otpBlock(u, showKey) {
 
 function groupHTML(u, i) {
   const isFocus = i === focus;
-  const st = { login: ['', 'Log in'], change: ['change', 'Change'], done: ['done', 'Done'], removed: ['removed', 'Skipped'] }[u.phase];
+  const st = { login: ['', 'Log in'], change: ['change', u.plan === 'keep' ? 'Keep' : 'Change'], done: ['done', u.kept ? 'Kept' : 'Changed'], removed: ['removed', 'Skipped'] }[u.phase];
   const active = u.phase === 'login' || u.phase === 'change';
   let h = `<div class="grp ${isFocus && active ? 'focus' : ''}"><div class="gh" data-act="focus" data-i="${i}">
     <span class="who">${esc(u.u) || '<span style="color:var(--text2)">(no username)</span>'}</span>
@@ -389,14 +411,28 @@ function groupHTML(u, i) {
     if (w) h += `<div class="cap"><span>Old password</span></div><div class="list"><div class="item"><span class="ix">✓</span>
       <span class="${pwCls(u)}" data-reveal-worked="1" title="Hold to reveal">${pwText(u, w)}</span>${eyeBtn(u)}
       <button class="b ghost" data-act="copyWorked">Copy ${kh('O')}</button><button class="b" data-act="fillCurrent">Fill ${kh('F')}</button></div></div>`;
-    h += `<ol class="steps">
+    const keep = w && u.plan === 'keep';
+    if (w) {
+      const [tone, text] = verdict(w);
+      h += `<div class="verdict ${tone}">${esc(text)}</div>
+      <div class="seg"><button class="${keep ? 'on' : ''}" data-act="${keep ? '' : 'togglePlan'}">Keep it</button><button class="${keep ? '' : 'on'}" data-act="${keep ? 'togglePlan' : ''}">Change it</button><span class="kh">E</span></div>`;
+    }
+    if (keep) {
+      h += `<ol class="steps">
+      <li><span><b>Save the login in 1Password</b>: accept the “Save login” prompt it showed when you signed in, or click the 1Password icon → <b>Save login</b>. Copy U and O if you need to paste.</span></li>
+      ${u.otp ? '<li><span>In 1Password, edit the item → <b>One-Time Password</b> → paste the setup key (K)</span></li>' : ''}
+      </ol>
+      <div class="acts"><button class="b pri full" data-act="changed">Saved in 1Password ${kh('⏎')}</button></div>`;
+    } else {
+      h += `<ol class="steps">
       ${w ? '<li><span><b>Fill</b> the current-password field (F)</span></li>' : '<li><span>Finish the reset from the email the site sent you</span></li>'}
       <li><span>Click the new-password field and choose <b>1Password's suggested password</b></span></li>
       <li><span>Save on the site, then <b>save the login in 1Password</b> when it asks</span></li>
       ${u.otp ? '<li><span>In 1Password, edit the item → <b>One-Time Password</b> → paste the setup key (K)</span></li>' : ''}
-    </ol>
-    <div class="acts"><button class="b full" data-act="changePage">Open change-password page ${kh('P')}</button>
-      <button class="b pri full" data-act="changed">Password changed ${kh('⏎')}</button></div>`;
+      </ol>
+      <div class="acts"><button class="b full" data-act="changePage">Open change-password page ${kh('P')}</button>
+        <button class="b pri full" data-act="changed">Password changed ${kh('⏎')}</button></div>`;
+    }
   }
   return h + '</div></div>';
 }
