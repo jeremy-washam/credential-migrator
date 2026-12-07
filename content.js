@@ -6,7 +6,7 @@
 
 (() => {
   let active = false, frame = null;
-  const KEYS = new Set(['1','2','3','4','5','6','7','8','9','y','n','o','f','t','k','u','p','l','s','v','w','x','e','enter','arrowup','arrowdown','\\']);
+  const KEYS = new Set(['1','2','3','4','5','6','7','8','9','y','n','o','f','t','k','u','p','l','s','v','w','x','e','z','enter','arrowup','arrowdown','\\']);
 
   // Shortcuts on the page fire ONLY when nothing on the page has focus. Anything focused
   // (inputs, code boxes built from divs, shadow-DOM fields, iframes, buttons) gets the key.

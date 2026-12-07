@@ -34,7 +34,7 @@ Every button shows its shortcut. Shortcuts always work in the panel. On the page
 | Key | Action |
 |---|---|
 | `1`–`9` | Fill old password N into the login form |
-| `Y` / `N` | It worked / it failed (deletes it, 5 s Undo) |
+| `Y` / `N` | It worked / it failed (deletes it; `Z` undoes) |
 | `F` | Fill the **current password** field on the change-password page |
 | `O` | Copy the old password |
 | `V` | Show / hide the passwords for this username (hides itself after 15 s) |
@@ -46,8 +46,9 @@ Every button shows its shortcut. Shortcuts always work in the panel. On the page
 | `L` | Open the login page |
 | `⏎` | Password changed → next username / next site |
 | `X` | Skip this username (deletes its saved passwords, 5 s Undo) |
-| `S` | Skip the whole site (deletes its data, 5 s Undo) |
+| `S` | Skip the whole site (deletes its data; `Z` undoes) |
 | `W` | Later: move the site to the end of the queue, keeping its passwords |
+| `Z` | Undo the last delete, skip, later or finish |
 | `↑` `↓` | Switch username |
 | `\` | Switch between the side panel and a floating palette over the page |
 
@@ -67,6 +68,8 @@ Every button shows its shortcut. Shortcuts always work in the panel. On the page
 **Several usernames on one site:** finish the first one, sign out, then do the next.
 
 **Nothing worked:** choose *Reset by email*. Reset the password through the site's "Forgot password" link, then continue as above.
+
+**Undo:** after a delete, skip, later or finish, an **Undo** button (`Z`) stays in the panel until you make the next change or the extension locks. After that the deleted data is gone.
 
 **Stopping and resuming:** progress is saved after every step. The extension locks itself after 15 minutes idle and when Chrome closes. Unlock it with your passphrase.
 

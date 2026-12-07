@@ -26,17 +26,23 @@ const color = s => COLORS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>>
 
 /* ---------------- toast ---------------- */
 let toastTimer;
+let pendingUndo = null;
 function toast(msg, undo) {
   const t = $('#toast');
   t.innerHTML = esc(msg) + (undo ? ' <a id="undo">Undo</a>' : '');
   t.classList.add('on');
-  if (undo) $('#undo').onclick = () => { t.classList.remove('on'); undo(); };
+  if (undo) {
+    pendingUndo = { msg, run: undo };                 // stays available (Z) until the next change
+    $('#undo').onclick = () => act.undo();
+    if (screen === 'main' || screen === 'finish') render();
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('on'), undo ? 5000 : 2200);
 }
 
 /* ---------------- storage ---------------- */
 async function save() {
+  pendingUndo = null;                                 // any change makes the last undo stale
   const blob = await V.seal(key, V.unb64(salt), data);
   lastCt = blob.ct;
   await chrome.storage.local.set({ vault: blob });
@@ -52,6 +58,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area === 'session' && 'key' in changes && !changes.key.newValue && key) { lockedElsewhere(); return; }
   if (area === 'local' && changes.vault?.newValue && key && changes.vault.newValue.ct !== lastCt) {
     data = await V.open(key, changes.vault.newValue);          // the other view (panel/palette) changed it
+    pendingUndo = null;
     lastCt = changes.vault.newValue.ct;
     if (screen === 'main') render();
   }
@@ -239,6 +246,12 @@ const act = {
       screen = 'main'; await save(); await announce(); render(); await navigate(s.loginUrl, true);
     });
   },
+  async undo() {
+    const p = pendingUndo; if (!p) return toast('Nothing to undo');
+    pendingUndo = null;
+    await p.run(); render();
+    toast('Undone');
+  },
   async next() { await advance(); },
   async lock() { await lockNow(); },
   async togglePalette(fromKey) {
@@ -298,6 +311,7 @@ async function advance() {
 
 /* ---------------- keys ---------------- */
 function handleKey(k, fromPage = false) {
+  if (k === 'z' && key && (screen === 'main' || screen === 'finish')) { touch(); return act.undo(); }
   if (screen !== 'main' || !key) return;
   touch();
   const u = U();
@@ -338,14 +352,14 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
 /* ---------------- lock / unlock ---------------- */
 async function lockNow() {
-  revealed = null;
+  revealed = null; pendingUndo = null;
   await chrome.storage.session.clear();
   const tab = await activeTab();
   if (tab) chrome.tabs.sendMessage(tab.id, { type: 'lock' }).catch(() => {});
 }
 function lockedElsewhere() {
   activeTab().then(tab => tab && chrome.tabs.sendMessage(tab.id, { type: 'lock' }).catch(() => {}));
-  key = null; data = null; screen = MODE === 'palette' ? 'locked-palette' : 'unlock'; render();
+  key = null; data = null; pendingUndo = null; screen = MODE === 'palette' ? 'locked-palette' : 'unlock'; render();
 }
 async function unlocked(k, blobSalt, d) {
   key = k; salt = blobSalt; data = d;
@@ -447,7 +461,8 @@ function mainHTML() {
       <button class="ico" data-act="lock" title="Lock">🔒</button></div>
     <div class="pb">${s.users.map(groupHTML).join('')}</div>
     <div class="pf"><button class="b ghost" data-act="skip" title="Delete this site's data and move on">Skip site ${kh('S')}</button>
-      <button class="b ghost" data-act="later" title="Keep it and come back after everything else">Later ${kh('W')}</button><span class="sp"></span>
+      <button class="b ghost" data-act="later" title="Keep it and come back after everything else">Later ${kh('W')}</button>
+      ${pendingUndo ? `<button class="b ghost" data-act="undo" title="Undo: ${esc(pendingUndo.msg)}">Undo ${kh('Z')}</button>` : ''}<span class="sp"></span>
       <button class="b ghost" data-act="loginPage">Login page ${kh('L')}</button></div>`;
 }
 
@@ -496,6 +511,7 @@ function finishHTML() {
     <li><span>Check a few logins in 1Password, then <b>delete the file and empty the Trash</b></span></li></ol>
     <button class="b wide pri" data-act-setup="exportKept">Download 1password-import.csv</button></div>`;
   return `<div class="page"><h1>All sites handled 🎉</h1><p>${done} site${done === 1 ? '' : 's'} done · ${kept} login${kept === 1 ? '' : 's'} kept · ${skipped} skipped</p>
+    ${pendingUndo ? `<div class="card"><button class="b wide" data-act="undo">Undo: ${esc(pendingUndo.msg)} ${kh('Z')}</button></div>` : ''}
     ${keptCard}
     <div class="card"><h3>Finish up</h3>${checks.map(c => `<label class="check"><input type="checkbox"><span>${esc(c)}</span></label>`).join('')}</div>
     <div class="card"><h3>Delete migrator data</h3><p style="margin:0 0 8px">Removes the encrypted data from this profile. Then remove the extension.</p>
